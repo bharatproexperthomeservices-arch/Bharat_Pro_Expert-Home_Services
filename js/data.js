@@ -454,5 +454,13 @@
     ]
   };
 
+  /* TinaCMS supplies editorial-only copy. Operational catalogue/prices stay in this file and Supabase. */
+  var editorial = window.BPE_TINA_CONTENT || {};
+  if (typeof editorial.brandTagline === 'string' && editorial.brandTagline.trim()) D.brand.tagline = editorial.brandTagline;
+  if (Array.isArray(editorial.heroSlides) && editorial.heroSlides.length) D.heroSlides = editorial.heroSlides;
+  if (Array.isArray(editorial.howItWorks) && editorial.howItWorks.length) D.howItWorks = editorial.howItWorks;
+  if (Array.isArray(editorial.trust) && editorial.trust.length) D.trust = editorial.trust;
+  if (Array.isArray(editorial.faqs) && editorial.faqs.length) D.faqs = editorial.faqs;
+
   window.BPE_DATA = D;
 }());
