@@ -41,6 +41,8 @@ const distPath = path.join(__dirname, "dist");
 if (fs.existsSync(distPath)) {
   app.use(express.static(distPath));
 }
+// Serve Vite public assets (including TinaCMS editorial JSON) during local Express development.
+app.use(express.static(path.join(__dirname, "public")));
 app.use(express.static(__dirname));
 
 // Fallback to index.html for single-page routing
