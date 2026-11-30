@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# TinaCMS generated admin bundle (rebuilt during Tina/Vite build)
+/public/admin/
