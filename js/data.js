@@ -456,6 +456,55 @@
 
   /* TinaCMS supplies editorial-only copy. Operational catalogue/prices stay in this file and Supabase. */
   var editorial = window.BPE_TINA_CONTENT || {};
+  function editorialText(value, maxLength) {
+    return String(value == null ? '' : value).slice(0, maxLength);
+  }
+  function editorialRows(value, firstKey, secondKey, firstMax, secondMax) {
+    if (!Array.isArray(value)) return null;
+    return value.slice(0, 20).map(function (item) {
+      var row = {};
+      row.emoji = editorialText(item && item.emoji || '✨', 8);
+      row[firstKey] = editorialText(item && item[firstKey], firstMax);
+      row[secondKey] = editorialText(item && item[secondKey], secondMax);
+      return row;
+    }).filter(function (row) { return row[firstKey] && row[secondKey]; });
+  }
+  if (typeof editorial.brandTagline === 'string' && editorial.brandTagline.trim()) {
+    D.brand.tagline = editorialText(editorial.brandTagline, 160);
+  }
+  if (Array.isArray(editorial.heroSlides) && editorial.heroSlides.length) {
+    var validCategoryIds = D.categories.map(function (category) { return category.id; });
+    D.heroSlides = editorial.heroSlides.slice(0, 8).map(function (slide, index) {
+      var colour1 = /^#[0-9a-fA-F]{6}$/.test(slide.g1 || '') ? slide.g1 : '#0B1B3D';
+      var colour2 = /^#[0-9a-fA-F]{6}$/.test(slide.g2 || '') ? slide.g2 : '#C5A059';
+      return {
+        id: editorialText(slide.id || ('editorial-' + index), 40),
+        title: editorialText(slide.title, 140),
+        sub: editorialText(slide.sub, 220),
+        emoji: editorialText(slide.emoji || '🏠', 8),
+        g1: colour1,
+        g2: colour2,
+        cta: editorialText(slide.cta || 'Explore services', 48),
+        cat: validCategoryIds.indexOf(slide.cat) >= 0 ? slide.cat : 'deep'
+      };
+    }).filter(function (slide) { return slide.title; });
+  }
+  var editorialHow = editorialRows(editorial.howItWorks, 'title', 'sub', 80, 180);
+  var editorialTrust = editorialRows(editorial.trust, 'title', 'sub', 80, 180);
+  var editorialFaqs = Array.isArray(editorial.faqs) ? editorial.faqs.slice(0, 30).map(function (faq) {
+    return { q: editorialText(faq && faq.q, 220), a: editorialText(faq && faq.a, 800) };
+  }).filter(function (faq) { return faq.q && faq.a; }) : null;
+  if (editorialHow && editorialHow.length) D.howItWorks = editorialHow;
+  if (editorialTrust && editorialTrust.length) D.trust = editorialTrust;
+  if (editorialFaqs && editorialFaqs.length) D.faqs = editorialFaqs;
+  if (editorial.seoTitle) document.title = editorialText(editorial.seoTitle, 70);
+  if (editorial.seoDescription) {
+    var descriptionTag = document.querySelector('meta[name="description"]');
+    if (descriptionTag) descriptionTag.setAttribute('content', editorialText(editorial.seoDescription, 160));
+  }
+
+
+  var editorial = window.BPE_TINA_CONTENT || {};
   if (typeof editorial.brandTagline === 'string' && editorial.brandTagline.trim()) D.brand.tagline = editorial.brandTagline;
   if (Array.isArray(editorial.heroSlides) && editorial.heroSlides.length) D.heroSlides = editorial.heroSlides;
   if (Array.isArray(editorial.howItWorks) && editorial.howItWorks.length) D.howItWorks = editorial.howItWorks;
