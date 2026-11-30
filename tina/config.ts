@@ -25,7 +25,7 @@ export default defineConfig({
       {
         name: 'homepage',
         label: 'Homepage Editorial Content',
-        path: 'content/pages',
+        path: 'public/content/pages',
         format: 'json',
         match: { include: 'home' },
         fields: [
