@@ -108,9 +108,23 @@ export function subscribeAuthState(callback) {
 export async function saveBookingToSupabase(bookingData) {
   if (!supabase) return { success: false, error: setupError };
   try {
-    const { data, error } = await supabase.from('bookings').insert([bookingData]).select();
+    // Always bind the booking to the real Supabase session, never a stale localStorage user.
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError) throw authError;
+    const authUser = authData?.user;
+    if (!authUser?.id) {
+      return { success: false, error: 'Your customer login session has expired. Please sign in again before syncing this booking.' };
+    }
+
+    const row = { ...bookingData, customerId: authUser.id };
+    // id is the booking primary key, so retries are safe and do not create duplicates.
+    const { data, error } = await supabase
+      .from('bookings')
+      .upsert([row], { onConflict: 'id' })
+      .select('id')
+      .single();
     if (error) throw error;
-    return { success: true, id: data?.[0]?.id || bookingData.id };
+    return { success: true, id: data?.id || row.id };
   } catch (error) {
     console.error('Supabase DB save booking error:', error);
     return { success: false, error: error.message || 'Failed to save booking to Supabase' };
