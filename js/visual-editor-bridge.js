@@ -16,7 +16,7 @@ import { supabase } from './supabase-config.js';
     while (node && node.nodeType === 1 && node !== document.body) {
       let part = node.tagName.toLowerCase();
       if (node.classList && node.classList.length) {
-        const safe = Array.from(node.classList).filter(c => /^[a-zA-Z_-][\\w-]*$/.test(c)).slice(0, 2);
+        const safe = Array.from(node.classList).filter(c => /^[a-zA-Z_-][\w-]*$/.test(c)).slice(0, 2);
         if (safe.length) part += '.' + safe.map(c => CSS.escape(c)).join('.');
       }
       const parent = node.parentElement;
@@ -57,7 +57,7 @@ import { supabase } from './supabase-config.js';
     const value = property === 'image' ? el.currentSrc || el.src : el.textContent.trim();
     window.parent.postMessage({
       type: 'BPE_VISUAL_SELECTED',
-      payload: { selector: selectorFor(el), property, value, label: el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/).slice(0,2).join('.') : '') }
+      payload: { selector: selectorFor(el), property, value, label: el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0,2).join('.') : '') }
     }, '*');
   }
   if (editorMode) {
