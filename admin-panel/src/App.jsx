@@ -36,6 +36,20 @@ function Login({ onLogin }) {
 
   useEffect(()=>{ setMode(isResetRoute?'change':'login'); setError(''); setNotice(''); },[isResetRoute]);
 
+  async function googleSignIn() {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin }
+      });
+      if (oauthError) throw oauthError;
+    } catch (err) {
+      setError(err.message || 'Unable to start Google sign-in.');
+      setBusy(false);
+    }
+  }
+
   async function submit(e) {
     e.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
@@ -78,6 +92,7 @@ function Login({ onLogin }) {
       {notice && <div className="success-note">{notice}</div>}
       <button className="btn btn-primary w-full" disabled={busy}>{busy?'Please wait…':mode==='forgot'?'Send password reset link':mode==='create'?'Send password creation link':mode==='change'?'Save new password':'Sign in securely'}</button>
     </form>
+    {mode==='login'&&<button type="button" className="btn btn-outline w-full" disabled={busy} onClick={googleSignIn}>Continue with Google</button>}
     {mode==='login'&&<><button type="button" className="text-link" onClick={()=>{setMode('create');setError('');setNotice('');}}>Create password (Google account)</button><button type="button" className="text-link" onClick={()=>{setMode('forgot');setError('');setNotice('');}}>Forgot password?</button></>}
     {(mode==='forgot'||mode==='create')&&<button type="button" className="text-link" onClick={()=>{setMode('login');setError('');setNotice('');}}>Back to sign in</button>}
     {mode==='change'&&<button type="button" className="text-link" onClick={()=>navigate('/',{replace:true})}>Back to admin login</button>}
