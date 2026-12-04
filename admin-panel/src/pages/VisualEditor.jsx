@@ -6,6 +6,7 @@ const DEFAULT_SITE = import.meta.env.VITE_CUSTOMER_SITE_URL || 'https://www.bhar
 export default function VisualEditor() {
   const frame = useRef(null);
   const [siteUrl, setSiteUrl] = useState(DEFAULT_SITE);
+  const [device, setDevice] = useState('desktop');
   const [selected, setSelected] = useState(null);
   const [draftValue, setDraftValue] = useState('');
   const [ready, setReady] = useState(false);
@@ -92,18 +93,18 @@ export default function VisualEditor() {
     </div>
     <div className="visual-urlbar"><label>Customer website URL<input value={siteUrl} onChange={e=>setSiteUrl(e.target.value)} onBlur={()=>{setReady(false);setSelected(null);}} placeholder="https://www.bharatproexpert.com"/></label><button className="btn btn-primary" onClick={()=>{setReady(false);setSelected(null);if(frame.current)frame.current.src=previewUrl;}}>Load website</button></div>
     <div className="visual-workspace">
-      <section className="visual-preview"><div className="visual-preview-toolbar"><b>Website mirror</b><span>Click text or an image inside the preview</span></div>
-        {previewUrl ? <iframe ref={frame} title="Bharat Pro Expert visual website preview" src={previewUrl} onLoad={()=>setReady(false)}/> : <div className="alert">Enter a valid website URL.</div>}
+      <section className="visual-preview"><div className="visual-preview-toolbar"><b>Website mirror</b><span>Live customer-site preview · click text, image or a section background</span><div className="actions">{[['desktop','Desktop'],['tablet','Tablet'],['mobile','Mobile']].map(([key,label])=><button key={key} className={`btn btn-sm ${device===key?'btn-primary':'btn-outline'}`} onClick={()=>setDevice(key)}>{label}</button>)}</div></div>
+        {previewUrl ? <iframe ref={frame} title="Bharat Pro Expert visual website preview" src={previewUrl} onLoad={()=>setReady(false)} style={{width:device==='mobile'?390:device==='tablet'?768:'100%',maxWidth:'100%',margin:'0 auto',display:'block'}}/> : <div className="alert">Enter a valid website URL.</div>}
       </section>
       <aside className="visual-inspector">
         <h3>Selected element</h3>
         {selected ? <>
           <p className="tiny">Target: {selected.label}</p><p className="visual-selector">{selected.selector}</p>
-          <label>{selected.property === 'image' ? 'Image URL' : 'Text content'}
+          <label>{selected.property === 'image' ? 'Image URL' : selected.property === 'background' ? 'Background (CSS color or url(...))' : 'Text content'}
             {selected.property === 'image' ? <input value={draftValue} onChange={e=>setDraftValue(e.target.value)}/> : <textarea rows="6" value={draftValue} onChange={e=>setDraftValue(e.target.value)}/>}
           </label>
           <div className="stack"><button className="btn btn-outline" onClick={()=>applyPreview()}>Preview change</button><button className="btn btn-primary" disabled={saving} onClick={saveDraft}>{saving?'Saving…':'Save Draft'}</button></div>
-        </> : <div className="empty-state"><b>No element selected</b><p>Click a supported heading, paragraph, label or image in the website mirror.</p></div>}
+        </> : <div className="empty-state"><b>No element selected</b><p>Click a heading, paragraph, image, or blank area of a section to select its background.</p></div>}
         {message&&<p className="visual-message">{message}</p>}
         <div className="visual-safety"><b>Publishing safety</b><p>Drafts do not change the live website. Prices, booking, payment and customer data are excluded from this visual editor.</p></div>
       </aside>
