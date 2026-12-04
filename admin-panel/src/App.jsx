@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Activity, BadgePercent, BarChart3, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileImage, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, ShieldCheck, Sparkles, Users, Wrench, X } from 'lucide-react';
 import { isSupabaseConfigured, requireAdmin, supabase } from './lib/supabase';
+import VisualEditor from './pages/VisualEditor.jsx';
 
 const groups = [
   { title: 'Website Content', items: [
+    { to: '/content/visual-editor', label: 'Live Visual Editor', icon: Sparkles },
     { to: '/content/services', label: 'Services Manager', icon: Wrench },
     { to: '/content/homepage', label: 'Homepage Settings', icon: Sparkles },
     { to: '/content/media', label: 'Media & Images', icon: FileImage },
@@ -165,7 +167,7 @@ export default function App() {
   return <Shell user={user} onLogout={logout}><Routes>
     <Route path="/" element={<Navigate to="/operations/dashboard" replace/>}/>
     <Route path="/operations/dashboard" element={<Dashboard/>}/><Route path="/operations/partners" element={<Partners/>}/><Route path="/operations/bookings" element={<Bookings/>}/><Route path="/operations/waitlist" element={<Waitlist/>}/>
-    <Route path="/content/services" element={<Services/>}/><Route path="/content/homepage" element={<SettingsPage/>}/><Route path="/content/media" element={<Media/>}/><Route path="/content/coupons" element={<Coupons/>}/>
+    <Route path="/content/visual-editor" element={<VisualEditor/>}/><Route path="/content/services" element={<Services/>}/><Route path="/content/homepage" element={<SettingsPage/>}/><Route path="/content/media" element={<Media/>}/><Route path="/content/coupons" element={<Coupons/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes></Shell>;
 }
