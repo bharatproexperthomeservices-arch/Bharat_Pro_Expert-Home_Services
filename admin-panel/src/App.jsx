@@ -191,6 +191,7 @@ function Waitlist() {
 }
 
 export default function App() {
+  const location=useLocation();
   const [user,setUser]=useState(null);const [checking,setChecking]=useState(true);const [authError,setAuthError]=useState('');
   useEffect(()=>{if(!supabase){setChecking(false);return;}let alive=true;
     supabase.auth.getSession().then(async({data})=>{if(!alive)return;const current=data.session?.user;if(current){try{if(await requireAdmin(current))setUser(current);else{await supabase.auth.signOut();setAuthError('Signed-in account is not an administrator.');}}catch(e){setAuthError(e.message);}}setChecking(false);});
@@ -200,7 +201,7 @@ export default function App() {
   async function logout(){await supabase.auth.signOut();setUser(null);}
   if(checking)return <div className="loading-screen">Loading secure admin session…</div>;
   if(!isSupabaseConfigured)return <div className="login-shell"><div className="login-card"><div className="brand-mark">BPE</div><h1>Supabase setup required</h1><p className="muted">Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to admin-panel/.env.local, then restart Vite.</p></div></div>;
-  if(!user)return <><Login onLogin={setUser}/>{authError&&<div className="floating-error">{authError}</div>}</>;
+  if(!user || location.pathname === '/reset-password')return <><Login onLogin={setUser}/>{authError&&<div className="floating-error">{authError}</div>}</>;
   return <Shell user={user} onLogout={logout}><Routes>
     <Route path="/" element={<Navigate to="/operations/dashboard" replace/>}/>
     <Route path="/operations/dashboard" element={<Dashboard/>}/><Route path="/operations/partners" element={<Partners/>}/><Route path="/operations/bookings" element={<Bookings/>}/><Route path="/operations/waitlist" element={<Waitlist/>}/>
