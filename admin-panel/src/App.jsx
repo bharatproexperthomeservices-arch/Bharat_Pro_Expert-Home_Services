@@ -28,13 +28,13 @@ function Login({ onLogin }) {
   const [email,setEmail]=useState('');
   const [password,setPassword]=useState('');
   const [confirmPassword,setConfirmPassword]=useState('');
+  const [otp,setOtp]=useState('');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
   const [mode,setMode]=useState(isResetRoute?'change':'login');
-  const [requestPurpose,setRequestPurpose]=useState('reset');
 
-  useEffect(()=>{ setMode(isResetRoute?'change':'login'); setError(''); setNotice(''); },[isResetRoute]);
+  useEffect(()=>{ const params=new URLSearchParams(window.location.search); setEmail(params.get('email')||''); setMode(isResetRoute?'verify':'login'); setError(''); setNotice(''); },[isResetRoute]);
 
   async function googleSignIn() {
     setBusy(true); setError(''); setNotice('');
@@ -53,13 +53,39 @@ function Login({ onLogin }) {
   async function submit(e) {
     e.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
-      if (mode === 'forgot' || mode === 'create') {
+      if (mode === 'forgot') {
         const cleanEmail=email.trim().toLowerCase();
         if (!cleanEmail) throw new Error('Please enter your registered admin email address.');
-        const redirectTo = new URL('/reset-password', window.location.origin).toString();
+        const key='bpe-recovery-send:'+cleanEmail;
+        const now=Date.now();
+        const state=JSON.parse(localStorage.getItem(key)||'{"count":0,"until":0}');
+        if(state.until>now) throw new Error('Too many requests. Try again after 15 minutes.');
+        if(state.count>=4) { localStorage.setItem(key,JSON.stringify({count:4,until:now+15*60*1000})); throw new Error('4 requests limit reached. Try again after 15 minutes.'); }
+        const redirectTo = new URL('/reset-password?email='+encodeURIComponent(cleanEmail), window.location.origin).toString();
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail,{redirectTo});
         if (resetError) throw resetError;
-        setNotice(mode === 'create' ? 'Password creation link requested. Open the email link to choose your password.' : 'Password reset link requested. Open the email link to choose a new password.');
+        localStorage.setItem(key,JSON.stringify({count:state.count+1,until:state.until||0}));
+        setMode('login');
+        setNotice('If this email belongs to an authorized admin, a verification code and secure link will be sent. Open the link and enter the code from that email.');
+      } else if (mode === 'verify') {
+        const cleanEmail=email.trim().toLowerCase();
+        const key='bpe-recovery-verify:'+cleanEmail;
+        const now=Date.now();
+        const state=JSON.parse(localStorage.getItem(key)||'{"count":0,"until":0}');
+        if(state.until>now) throw new Error('Too many incorrect codes. Try again after 15 minutes.');
+        if(state.count>=4) { localStorage.setItem(key,JSON.stringify({count:4,until:now+15*60*1000})); throw new Error('4 incorrect code attempts reached. Try again after 15 minutes.'); }
+        if(!/^\\d{6}$/.test(otp.trim())) throw new Error('Enter the 6-digit code from your registered email.');
+        const {data,error:otpError}=await supabase.auth.verifyOtp({email:cleanEmail,token:otp.trim(),type:'recovery'});
+        if(otpError) {
+          const next={count:state.count+1,until:state.until||0};
+          if(next.count>=4) next.until=now+15*60*1000;
+          localStorage.setItem(key,JSON.stringify(next));
+          throw otpError;
+        }
+        localStorage.removeItem(key);
+        if(!data.user) throw new Error('Email verification failed. Request a new recovery email.');
+        setMode('change');
+        setNotice('Email verified. Now create your new admin password.');
       } else if (mode === 'change') {
         if (password.length < 8) throw new Error('Password must be at least 8 characters long.');
         if (password !== confirmPassword) throw new Error('The passwords do not match.');
@@ -80,21 +106,22 @@ function Login({ onLogin }) {
     finally { setBusy(false); }
   }
 
-  const heading = mode==='forgot'?'Reset your password':mode==='create'?'Create your password':mode==='change'?'Create a new password':'Admin workspace';
+  const heading = mode==='forgot'?'Reset your password':mode==='verify'?'Verify your email':mode==='change'?'Create a new password':'Admin workspace';
   return <main className="login-shell"><div className="login-card">
     <div className="brand-mark">BPE</div><p className="eyebrow">BHARAT PRO EXPERT</p><h1>{heading}</h1>
-    <p className="muted">{mode==='forgot'?'Enter your registered admin email. We will send a secure password-reset link.':mode==='create'?'Enter your Google sign-in email. We will send a secure link to create an admin password.':mode==='change'?'Choose a new password for your admin account.':'Sign in with an authorized administrator account.'}</p>
+    <p className="muted">{mode==='forgot'?'Enter your registered admin email. We will send a one-time code and a secure recovery link.':mode==='verify'?'Enter the 6-digit code from the same recovery email to unlock password creation.':mode==='change'?'Choose a new password for your admin account.':'Sign in with an authorized administrator account.'}</p>
     <form onSubmit={submit} className="stack">
-      {mode!=='change'&&<label>Email address<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@company.com" /></label>}
+      {mode!=='change'&&<label>Email address<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@company.com" readOnly={mode==='verify'} /></label>}
       {mode==='login'&&<label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Your password" /></label>}
+      {mode==='verify'&&<label>6-digit email OTP<input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" required value={otp} onChange={e=>setOtp(e.target.value.replace(/\\D/g,'').slice(0,6))} placeholder="Enter email OTP" /></label>}
       {mode==='change'&&<><label>New password<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters" /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter password again" /></label></>}
       {error && <div className="alert">{error}</div>}
       {notice && <div className="success-note">{notice}</div>}
-      <button className="btn btn-primary w-full" disabled={busy}>{busy?'Please wait…':mode==='forgot'?'Send password reset link':mode==='create'?'Send password creation link':mode==='change'?'Save new password':'Sign in securely'}</button>
+      <button className="btn btn-primary w-full" disabled={busy}>{busy?'Please wait…':mode==='forgot'?'Send verification code':mode==='verify'?'Verify code':mode==='change'?'Save new password':'Sign in securely'}</button>
     </form>
     {mode==='login'&&<button type="button" className="btn btn-outline w-full" disabled={busy} onClick={googleSignIn}>Continue with Google</button>}
-    {mode==='login'&&<><button type="button" className="text-link" onClick={()=>{setMode('create');setError('');setNotice('');}}>Create password (Google account)</button><button type="button" className="text-link" onClick={()=>{setMode('forgot');setError('');setNotice('');}}>Forgot password?</button></>}
-    {(mode==='forgot'||mode==='create')&&<button type="button" className="text-link" onClick={()=>{setMode('login');setError('');setNotice('');}}>Back to sign in</button>}
+    {mode==='login'&&<button type="button" className="text-link" onClick={()=>{setMode('forgot');setError('');setNotice('');}}>Forgot password?</button>}
+    {(mode==='forgot'||mode==='verify')&&<button type="button" className="text-link" onClick={()=>{setMode('login');setError('');setNotice('');}}>Back to sign in</button>}
     {mode==='change'&&<button type="button" className="text-link" onClick={()=>navigate('/',{replace:true})}>Back to admin login</button>}
     <p className="tiny">Access is controlled by Supabase Auth and the admin_users database allowlist. Never share your password or reset link.</p>
   </div></main>;
