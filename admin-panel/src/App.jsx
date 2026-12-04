@@ -58,7 +58,8 @@ function Login({ onLogin }) {
         if (!cleanEmail) throw new Error('Please enter your registered admin email address.');
         const key='bpe-recovery-send:'+cleanEmail;
         const now=Date.now();
-        const state=JSON.parse(localStorage.getItem(key)||'{"count":0,"until":0}');
+        let state=JSON.parse(localStorage.getItem(key)||'{"count":0,"until":0}');
+        if(state.until && state.until<=now) state={count:0,until:0};
         if(state.until>now) throw new Error('Too many requests. Try again after 15 minutes.');
         if(state.count>=4) { localStorage.setItem(key,JSON.stringify({count:4,until:now+15*60*1000})); throw new Error('4 requests limit reached. Try again after 15 minutes.'); }
         const redirectTo = new URL('/reset-password?email='+encodeURIComponent(cleanEmail), window.location.origin).toString();
