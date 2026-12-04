@@ -14,10 +14,14 @@ create table if not exists public.admin_visual_edits (
 create index if not exists admin_visual_edits_page_status_idx on public.admin_visual_edits(page,status,created_at desc);
 alter table public.admin_visual_edits enable row level security;
 drop policy if exists "BPE admins manage visual edits" on public.admin_visual_edits;
+drop policy if exists "Public can read published visual edits" on public.admin_visual_edits;
+drop policy if exists "Public reads published visual edits" on public.admin_visual_edits;
+drop policy if exists "BPE admins read all visual edits" on public.admin_visual_edits;
+create policy "Public reads published visual edits" on public.admin_visual_edits
+  for select to anon using (status = 'published');
+create policy "BPE admins read all visual edits" on public.admin_visual_edits
+  for select to authenticated using (public.is_bpe_admin());
 create policy "BPE admins manage visual edits" on public.admin_visual_edits
   for all to authenticated using (public.is_bpe_admin()) with check (public.is_bpe_admin());
-drop policy if exists "Public can read published visual edits" on public.admin_visual_edits;
-create policy "Public can read published visual edits" on public.admin_visual_edits
-  for select to anon, authenticated using (status = 'published' or public.is_bpe_admin());
 grant select on public.admin_visual_edits to anon, authenticated;
 grant insert, update, delete on public.admin_visual_edits to authenticated;
