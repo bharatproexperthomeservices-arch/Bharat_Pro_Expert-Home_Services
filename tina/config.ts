@@ -1,6 +1,9 @@
 import { defineConfig } from 'tinacms'
 
+// TinaCloud branch override is useful for branch-scoped preview tokens.
 const branch =
+  process.env.NEXT_PUBLIC_TINA_BRANCH ||
+  process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_REF ||
   process.env.VERCEL_GIT_COMMIT_REF ||
   process.env.HEAD ||
   process.env.GITHUB_HEAD_REF ||
