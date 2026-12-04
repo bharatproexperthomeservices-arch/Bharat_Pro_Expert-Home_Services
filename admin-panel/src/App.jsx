@@ -191,14 +191,19 @@ function useTable(table, order='created_at') {
 }
 
 function Dashboard() {
-  const bookings=useTable('bookings'); const partners=useTable('partners');
+  // Match the live Supabase schema exactly: bookings uses camelCase columns.
+  const bookings=useTable('bookings','createdAt');
   const total=bookings.rows.length;
-  const revenue=bookings.rows.reduce((sum,b)=>sum+Number(b.total_amount??b.amount??b.price??0),0);
-  const active=partners.rows.filter(p=>String(p.status||'').toUpperCase()==='ACTIVE').length;
-  return <><PageHeading title="Operations dashboard" subtitle="A live overview of bookings, partner capacity and collected booking value."/>
-    <div className="kpi-grid"><Kpi icon={ClipboardList} label="Total bookings" value={bookings.loading?'—':total.toLocaleString()} hint="Latest 250 records"/><Kpi icon={Users} label="Active partners" value={partners.loading?'—':active.toLocaleString()} hint="Approved partner profiles"/><Kpi icon={BarChart3} label="Booking value" value={bookings.loading?'—':`₹${revenue.toLocaleString('en-IN')}`} hint="Sum of available amount fields"/></div>
-    <div className="two-col"><div className="panel"><div className="panel-head"><h3>Recent bookings</h3><span className="pill">Latest 8</span></div><DataTable rows={bookings.rows.slice(0,8)} columns={['id','status','created_at']} loading={bookings.loading} error={bookings.error}/></div>
-    <div className="panel"><div className="panel-head"><h3>Partner snapshot</h3><span className="pill">{partners.rows.length} loaded</span></div><DataTable rows={partners.rows.slice(0,8)} columns={['full_name','city','status']} loading={partners.loading} error={partners.error}/></div></div>
+  const customers=new Set(bookings.rows.map(b=>b.customerId).filter(Boolean)).size;
+  const revenue=bookings.rows.reduce((sum,b)=>sum+(String(b.payStatus||'').toLowerCase()==='paid'?Number(b.totalAmount||0):0),0);
+  return <><PageHeading title="Operations dashboard" subtitle="Live operational figures from the connected Supabase bookings table."/>
+    <div className="kpi-grid">
+      <Kpi icon={ClipboardList} label="Total bookings" value={bookings.loading?'—':total.toLocaleString('en-IN')} hint="All bookings visible to admins"/>
+      <Kpi icon={Users} label="Customers with bookings" value={bookings.loading?'—':customers.toLocaleString('en-IN')} hint="Unique customer IDs in bookings"/>
+      <Kpi icon={BarChart3} label="Paid booking revenue" value={bookings.loading?'—':'₹'+revenue.toLocaleString('en-IN')} hint="Paid bookings only"/>
+    </div>
+    <div className="panel"><div className="panel-head"><h3>Recent bookings</h3><span className="pill">Latest 8</span></div><DataTable rows={bookings.rows.slice(0,8)} columns={['bookingCode','status','payStatus','totalAmount','createdAt']} loading={bookings.loading} error={bookings.error}/></div>
+    <p className="tiny">Partner, payment and customer-directory totals are not yet connected because their operational tables are not present in this Supabase project. No sample figures are shown.</p>
   </>;
 }
 function Kpi({icon:Icon,label,value,hint}) {return <div className="kpi-card"><div className="kpi-top"><span>{label}</span><Icon size={19}/></div><strong>{value}</strong><small>{hint}</small></div>;}
