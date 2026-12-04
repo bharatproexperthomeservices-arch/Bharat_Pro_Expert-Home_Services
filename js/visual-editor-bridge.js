@@ -45,7 +45,7 @@ import { supabase } from './supabase-config.js';
   function loadPublished() {
     if (!supabase) return;
     supabase.from('admin_visual_edits').select('selector,property,value')
-      .eq('status', 'published').eq('page', window.location.pathname)
+      .eq('status', 'published').eq('page', window.location.pathname).order('created_at', { ascending: true })
       .then(({ data }) => { published = data || []; published.forEach(applyEdit); });
   }
   function markSelected(el) {
