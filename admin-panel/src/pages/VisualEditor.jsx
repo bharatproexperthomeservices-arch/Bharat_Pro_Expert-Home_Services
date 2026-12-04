@@ -101,7 +101,7 @@ export default function VisualEditor() {
         {selected ? <>
           <p className="tiny">Target: {selected.label}</p><p className="visual-selector">{selected.selector}</p>
           <label>{selected.property === 'image' ? 'Image URL' : selected.property === 'background' ? 'Background (CSS color or url(...))' : 'Text content'}
-            {selected.property === 'image' ? <input value={draftValue} onChange={e=>setDraftValue(e.target.value)}/> : <textarea rows="6" value={draftValue} onChange={e=>setDraftValue(e.target.value)}/>}
+            {selected.property === 'image' || selected.property === 'background' ? <input value={draftValue} onChange={e=>setDraftValue(e.target.value)}/> : <textarea rows="6" value={draftValue} onChange={e=>setDraftValue(e.target.value)}/>}
           </label>
           <div className="stack"><button className="btn btn-outline" onClick={()=>applyPreview()}>Preview change</button><button className="btn btn-primary" disabled={saving} onClick={saveDraft}>{saving?'Saving…':'Save Draft'}</button></div>
         </> : <div className="empty-state"><b>No element selected</b><p>Click a heading, paragraph, image, or blank area of a section to select its background.</p></div>}
