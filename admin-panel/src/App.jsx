@@ -22,28 +22,65 @@ const groups = [
 const titles = Object.fromEntries(groups.flatMap(g => g.items.map(i => [i.to, i.label])));
 
 function Login({ onLogin }) {
-  const [email,setEmail]=useState(''); const [password,setPassword]=useState('');
-  const [busy,setBusy]=useState(false); const [error,setError]=useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const isResetRoute = location.pathname === '/reset-password';
+  const [email,setEmail]=useState('');
+  const [password,setPassword]=useState('');
+  const [confirmPassword,setConfirmPassword]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [notice,setNotice]=useState('');
+  const [mode,setMode]=useState(isResetRoute?'change':'login');
+
+  useEffect(()=>{ setMode(isResetRoute?'change':'login'); setError(''); setNotice(''); },[isResetRoute]);
+
   async function submit(e) {
-    e.preventDefault(); setBusy(true); setError('');
+    e.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
-      const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      if (authError) throw authError;
-      const allowed = await requireAdmin(data.user);
-      if (!allowed) { await supabase.auth.signOut(); throw new Error('This account is not on the Admin allowlist.'); }
-      onLogin(data.user);
-    } catch (err) { setError(err.message || 'Unable to sign in.'); }
+      if (mode === 'forgot') {
+        const cleanEmail=email.trim().toLowerCase();
+        if (!cleanEmail) throw new Error('Please enter your registered admin email address.');
+        const redirectTo = new URL('/reset-password', window.location.origin).toString();
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail,{redirectTo});
+        if (resetError) throw resetError;
+        setNotice('Password reset link has been requested. Please check your inbox and spam folder.');
+      } else if (mode === 'change') {
+        if (password.length < 8) throw new Error('Password must be at least 8 characters long.');
+        if (password !== confirmPassword) throw new Error('The passwords do not match.');
+        const {data,error:changeError}=await supabase.auth.updateUser({password});
+        if(changeError) throw changeError;
+        const allowed=await requireAdmin(data.user);
+        if(!allowed){await supabase.auth.signOut();throw new Error('This account is not on the Admin allowlist.');}
+        onLogin(data.user);
+        navigate('/',{replace:true});
+      } else {
+        const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (authError) throw authError;
+        const allowed = await requireAdmin(data.user);
+        if (!allowed) { await supabase.auth.signOut(); throw new Error('This account is not on the Admin allowlist.'); }
+        onLogin(data.user);
+      }
+    } catch (err) { setError(err.message || 'Unable to complete the request.'); }
     finally { setBusy(false); }
   }
+
+  const heading = mode==='forgot'?'Reset your password':mode==='change'?'Create a new password':'Admin workspace';
   return <main className="login-shell"><div className="login-card">
-    <div className="brand-mark">BPE</div><p className="eyebrow">BHARAT PRO EXPERT</p><h1>Admin workspace</h1>
-    <p className="muted">Sign in with an authorized administrator account.</p>
+    <div className="brand-mark">BPE</div><p className="eyebrow">BHARAT PRO EXPERT</p><h1>{heading}</h1>
+    <p className="muted">{mode==='forgot'?'Enter your registered admin email. We will send a secure password-change link.':mode==='change'?'Choose a new password for your admin account.':'Sign in with an authorized administrator account.'}</p>
     <form onSubmit={submit} className="stack">
-      <label>Email address<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@company.com" /></label>
-      <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Your password" /></label>
+      {mode!=='change'&&<label>Email address<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@company.com" /></label>}
+      {mode==='login'&&<label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Your password" /></label>}
+      {mode==='change'&&<><label>New password<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters" /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter password again" /></label></>}
       {error && <div className="alert">{error}</div>}
-      <button className="btn btn-primary w-full" disabled={busy}>{busy?'Signing in…':'Sign in securely'}</button>
-    </form><p className="tiny">Access is controlled by Supabase Auth and the admin_users database allowlist.</p>
+      {notice && <div className="success-note">{notice}</div>}
+      <button className="btn btn-primary w-full" disabled={busy}>{busy?'Please wait…':mode==='forgot'?'Send password reset link':mode==='change'?'Save new password':'Sign in securely'}</button>
+    </form>
+    {mode==='login'&&<button type="button" className="text-link" onClick={()=>{setMode('forgot');setError('');setNotice('');}}>Forgot password?</button>}
+    {mode==='forgot'&&<button type="button" className="text-link" onClick={()=>{setMode('login');setError('');setNotice('');}}>Back to sign in</button>}
+    {mode==='change'&&<button type="button" className="text-link" onClick={()=>navigate('/',{replace:true})}>Back to admin login</button>}
+    <p className="tiny">Access is controlled by Supabase Auth and the admin_users database allowlist. Never share your password or reset link.</p>
   </div></main>;
 }
 
