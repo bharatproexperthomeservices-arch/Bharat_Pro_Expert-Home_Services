@@ -1,3 +1,24 @@
+-- Minimal admin allowlist foundation. Does not modify bookings, payments, partners or catalogue tables.
+create table if not exists public.admin_users (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text not null unique,
+  role text not null default 'admin' check (role in ('admin','super_admin')),
+  created_at timestamptz not null default now()
+);
+alter table public.admin_users enable row level security;
+drop policy if exists "Admins can read own admin record" on public.admin_users;
+create policy "Admins can read own admin record" on public.admin_users
+  for select to authenticated using (user_id = (select auth.uid()));
+create or replace function public.is_bpe_admin()
+returns boolean language sql stable security definer
+set search_path = public
+as $$
+  select exists(select 1 from public.admin_users a where a.user_id = (select auth.uid()));
+$$;
+revoke all on function public.is_bpe_admin() from public, anon;
+grant execute on function public.is_bpe_admin() to authenticated;
+grant select on public.admin_users to authenticated;
+
 -- Visual editor: additive draft/publish records. Existing customer and payment tables are untouched.
 create table if not exists public.admin_visual_edits (
   id uuid primary key default gen_random_uuid(),
