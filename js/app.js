@@ -247,6 +247,22 @@ import {
     return Math.min(3, Math.floor((Date.now() - b.created) / STEP_MS));
   }
   function persistBookings() { save('bpe_bookings', S.bookings); }
+  function syncPendingCloudBookings() {
+    var pending = load('bpe_pending_cloud_bookings', []);
+    if (!Array.isArray(pending) || !pending.length) return;
+    (async function () {
+      var remaining = [];
+      for (var i = 0; i < pending.length; i++) {
+        var result = await saveBookingToSupabase(pending[i]);
+        if (!result.success) remaining.push(pending[i]);
+      }
+      save('bpe_pending_cloud_bookings', remaining);
+      if (remaining.length) console.warn('Some bookings are still waiting for Supabase sync:', remaining.length);
+      else console.info('All pending Bharat Pro Expert bookings synced to Supabase.');
+    })().catch(function (error) {
+      console.error('Pending booking sync failed:', error);
+    });
+  }
   function getBooking(id) { for (var i = 0; i < S.bookings.length; i++) if (S.bookings[i].id === id) return S.bookings[i]; return null; }
 
   /* ---------- UI atoms ---------- */
@@ -929,15 +945,30 @@ import {
       createdAt: new Date().toISOString()
     };
 
+    var cloudSyncPending = false;
     try {
       var sbResult = await saveBookingToSupabase(supabaseBookingData);
       if (sbResult.success) {
         console.log("Supabase booking created with ID:", sbResult.id);
       } else {
-        console.warn("Supabase save warning:", sbResult.error);
+        cloudSyncPending = true;
+        var pendingCloudBookings = load('bpe_pending_cloud_bookings', []);
+        if (!Array.isArray(pendingCloudBookings)) pendingCloudBookings = [];
+        pendingCloudBookings = pendingCloudBookings.filter(function (row) { return row.id !== id; });
+        pendingCloudBookings.unshift(supabaseBookingData);
+        save('bpe_pending_cloud_bookings', pendingCloudBookings);
+        console.error("Supabase booking sync queued for retry:", sbResult.error);
+        setTimeout(syncPendingCloudBookings, 4000);
       }
     } catch (sbErr) {
-      console.error("Supabase submission exception:", sbErr);
+      cloudSyncPending = true;
+      var failedCloudBookings = load('bpe_pending_cloud_bookings', []);
+      if (!Array.isArray(failedCloudBookings)) failedCloudBookings = [];
+      failedCloudBookings = failedCloudBookings.filter(function (row) { return row.id !== id; });
+      failedCloudBookings.unshift(supabaseBookingData);
+      save('bpe_pending_cloud_bookings', failedCloudBookings);
+      console.error("Supabase submission exception; booking queued for retry:", sbErr);
+      setTimeout(syncPendingCloudBookings, 4000);
     }
 
     var b = {
@@ -952,7 +983,9 @@ import {
     S.cart = []; S.coupon = null; persistCart(); save('bpe_coupon', null);
     if (S.user && !S.user.name) { S.user.name = b.address.name; save('bpe_user', S.user); }
     drafts.co = {}; drafts.errs = {};
-    toast(t('orderPlaced'));
+    toast(cloudSyncPending
+      ? 'Payment verified. Booking saved on this device; cloud sync is pending and will retry automatically.'
+      : t('orderPlaced'));
     location.hash = '#/booking/' + id;
   }
 
@@ -1360,7 +1393,7 @@ import {
     theme: function () { S.theme = isDark() ? 'light' : 'dark'; save('bpe_theme', S.theme); applyTheme(); refresh(); },
     login: function () { drafts.login = {}; drafts.errs = {}; delete drafts.loginError; location.hash = '#/login'; },
     logout: function () {
-      firebaseLogout().catch(function (e) {
+      supabaseLogout().catch(function (e) {
         console.error("Auth Step error on logout:", e);
       });
       S.user = null;
@@ -1549,7 +1582,7 @@ import {
       delete drafts.errs['login.phone'];
       drafts.otpLoading = true;
       if (S.sheet) renderSheet(); else refresh();
-      toast('Sending OTP via Firebase...');
+      toast('Sending OTP via Supabase...');
       sendPhoneOtp(drafts.login.phone).then(function (res) {
         drafts.otpLoading = false;
         if (res.success) {
@@ -1583,7 +1616,7 @@ import {
       drafts.verifyLoading = true;
       if (S.sheet) renderSheet(); else refresh();
       toast('Verifying OTP...');
-      verifyPhoneOtp(drafts.login.otp).then(function (res) {
+      verifyPhoneOtp(drafts.login.phone, drafts.login.otp).then(function (res) {
         drafts.verifyLoading = false;
         if (res.success) {
           console.log("Auth Step 3 complete: OTP verified successfully");
@@ -1694,6 +1727,7 @@ import {
         console.error("Auth Step 2 error in auth listener:", err);
       } else if (userObj) {
         console.log("Auth Step 2 complete: Auth state synced for UID:", userObj.uid);
+        syncPendingCloudBookings();
         var localUser = load('bpe_user', null);
         if (!localUser || localUser.uid !== userObj.uid || !localUser.phone) {
           S.user = Object.assign({}, localUser || {}, userObj, {
