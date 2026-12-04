@@ -39,7 +39,7 @@ drop policy if exists "Public can read published visual edits" on public.admin_v
 drop policy if exists "Public reads published visual edits" on public.admin_visual_edits;
 drop policy if exists "BPE admins read all visual edits" on public.admin_visual_edits;
 create policy "Public reads published visual edits" on public.admin_visual_edits
-  for select to anon using (status = 'published');
+  for select to anon, authenticated using (status = 'published');
 create policy "BPE admins read all visual edits" on public.admin_visual_edits
   for select to authenticated using (public.is_bpe_admin());
 create policy "BPE admins manage visual edits" on public.admin_visual_edits
