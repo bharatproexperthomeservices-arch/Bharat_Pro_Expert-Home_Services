@@ -32,19 +32,20 @@ function Login({ onLogin }) {
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
   const [mode,setMode]=useState(isResetRoute?'change':'login');
+  const [requestPurpose,setRequestPurpose]=useState('reset');
 
   useEffect(()=>{ setMode(isResetRoute?'change':'login'); setError(''); setNotice(''); },[isResetRoute]);
 
   async function submit(e) {
     e.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
-      if (mode === 'forgot') {
+      if (mode === 'forgot' || mode === 'create') {
         const cleanEmail=email.trim().toLowerCase();
         if (!cleanEmail) throw new Error('Please enter your registered admin email address.');
         const redirectTo = new URL('/reset-password', window.location.origin).toString();
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail,{redirectTo});
         if (resetError) throw resetError;
-        setNotice('Password reset link has been requested. Please check your inbox and spam folder.');
+        setNotice(mode === 'create' ? 'Password creation link requested. Open the email link to choose your password.' : 'Password reset link requested. Open the email link to choose a new password.');
       } else if (mode === 'change') {
         if (password.length < 8) throw new Error('Password must be at least 8 characters long.');
         if (password !== confirmPassword) throw new Error('The passwords do not match.');
@@ -65,23 +66,48 @@ function Login({ onLogin }) {
     finally { setBusy(false); }
   }
 
-  const heading = mode==='forgot'?'Reset your password':mode==='change'?'Create a new password':'Admin workspace';
+  const heading = mode==='forgot'?'Reset your password':mode==='create'?'Create your password':mode==='change'?'Create a new password':'Admin workspace';
   return <main className="login-shell"><div className="login-card">
     <div className="brand-mark">BPE</div><p className="eyebrow">BHARAT PRO EXPERT</p><h1>{heading}</h1>
-    <p className="muted">{mode==='forgot'?'Enter your registered admin email. We will send a secure password-change link.':mode==='change'?'Choose a new password for your admin account.':'Sign in with an authorized administrator account.'}</p>
+    <p className="muted">{mode==='forgot'?'Enter your registered admin email. We will send a secure password-reset link.':mode==='create'?'Enter your Google sign-in email. We will send a secure link to create an admin password.':mode==='change'?'Choose a new password for your admin account.':'Sign in with an authorized administrator account.'}</p>
     <form onSubmit={submit} className="stack">
       {mode!=='change'&&<label>Email address<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@company.com" /></label>}
       {mode==='login'&&<label>Password<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Your password" /></label>}
       {mode==='change'&&<><label>New password<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters" /></label><label>Confirm new password<input type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Enter password again" /></label></>}
       {error && <div className="alert">{error}</div>}
       {notice && <div className="success-note">{notice}</div>}
-      <button className="btn btn-primary w-full" disabled={busy}>{busy?'Please wait…':mode==='forgot'?'Send password reset link':mode==='change'?'Save new password':'Sign in securely'}</button>
+      <button className="btn btn-primary w-full" disabled={busy}>{busy?'Please wait…':mode==='forgot'?'Send password reset link':mode==='create'?'Send password creation link':mode==='change'?'Save new password':'Sign in securely'}</button>
     </form>
-    {mode==='login'&&<button type="button" className="text-link" onClick={()=>{setMode('forgot');setError('');setNotice('');}}>Forgot password?</button>}
-    {mode==='forgot'&&<button type="button" className="text-link" onClick={()=>{setMode('login');setError('');setNotice('');}}>Back to sign in</button>}
+    {mode==='login'&&<><button type="button" className="text-link" onClick={()=>{setMode('create');setError('');setNotice('');}}>Create password (Google account)</button><button type="button" className="text-link" onClick={()=>{setMode('forgot');setError('');setNotice('');}}>Forgot password?</button></>}
+    {(mode==='forgot'||mode==='create')&&<button type="button" className="text-link" onClick={()=>{setMode('login');setError('');setNotice('');}}>Back to sign in</button>}
     {mode==='change'&&<button type="button" className="text-link" onClick={()=>navigate('/',{replace:true})}>Back to admin login</button>}
     <p className="tiny">Access is controlled by Supabase Auth and the admin_users database allowlist. Never share your password or reset link.</p>
   </div></main>;
+}
+
+function PasswordPage() {
+  const [password,setPassword]=useState('');
+  const [confirm,setConfirm]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+  const [error,setError]=useState('');
+  async function save(e) {
+    e.preventDefault(); setBusy(true); setError(''); setMessage('');
+    if (password.length < 8) { setError('Password must be at least 8 characters.'); setBusy(false); return; }
+    if (password !== confirm) { setError('Passwords do not match.'); setBusy(false); return; }
+    const {error: updateError}=await supabase.auth.updateUser({password});
+    if (updateError) setError(updateError.message);
+    else { setMessage('Password created successfully. You can now sign in with your email and password.'); setPassword(''); setConfirm(''); }
+    setBusy(false);
+  }
+  return <><PageHeading title="Create / change password" subtitle="Set a password for this Google-authenticated admin account. Google sign-in will continue to work."/>
+    <form className="panel stack" onSubmit={save} style={{maxWidth:560}}>
+      <label>New password<input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/></label>
+      <label>Confirm password<input type="password" autoComplete="new-password" minLength={8} required value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Enter password again"/></label>
+      {error&&<div className="alert">{error}</div>}{message&&<div className="success-note">{message}</div>}
+      <button className="btn btn-primary self-start" disabled={busy}>{busy?'Saving…':'Create password'}</button>
+    </form>
+  </>;
 }
 
 function Shell({ user, children, onLogout }) {
@@ -100,7 +126,7 @@ function Shell({ user, children, onLogout }) {
   return <div className="app-shell">{sidebar}{mobileOpen&&<button className="scrim" onClick={()=>setMobileOpen(false)} aria-label="Close navigation"/>}
     <div className="main-area"><header className="topbar"><button className="icon-btn mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Open menu"><Menu/></button>
       <button className="icon-btn desktop-collapse" onClick={()=>setCollapsed(v=>!v)} aria-label="Toggle sidebar">{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button>
-      <div className="crumb">{titles[loc.pathname]||'Admin workspace'}</div><div className="top-user"><span className="status-dot"/><span>{user.email}</span><button className="icon-btn signout-mobile" onClick={onLogout} aria-label="Sign out"><LogOut size={17}/></button></div>
+      <div className="crumb">{titles[loc.pathname]||'Admin workspace'}</div><NavLink className="btn btn-outline btn-sm" to="/account/password">Create Password</NavLink><div className="top-user"><span className="status-dot"/><span>{user.email}</span><button className="icon-btn signout-mobile" onClick={onLogout} aria-label="Sign out"><LogOut size={17}/></button></div>
     </header><main className="page-content">{children}</main></div>
   </div>;
 }
@@ -205,7 +231,7 @@ export default function App() {
   return <Shell user={user} onLogout={logout}><Routes>
     <Route path="/" element={<Navigate to="/operations/dashboard" replace/>}/>
     <Route path="/operations/dashboard" element={<Dashboard/>}/><Route path="/operations/partners" element={<Partners/>}/><Route path="/operations/bookings" element={<Bookings/>}/><Route path="/operations/waitlist" element={<Waitlist/>}/>
-    <Route path="/content/visual-editor" element={<VisualEditor/>}/><Route path="/content/services" element={<Services/>}/><Route path="/content/homepage" element={<SettingsPage/>}/><Route path="/content/media" element={<Media/>}/><Route path="/content/coupons" element={<Coupons/>}/>
+    <Route path="/account/password" element={<PasswordPage/>}/><Route path="/content/visual-editor" element={<VisualEditor/>}/><Route path="/content/services" element={<Services/>}/><Route path="/content/homepage" element={<SettingsPage/>}/><Route path="/content/media" element={<Media/>}/><Route path="/content/coupons" element={<Coupons/>}/>
     <Route path="*" element={<Navigate to="/" replace/>}/>
   </Routes></Shell>;
 }
