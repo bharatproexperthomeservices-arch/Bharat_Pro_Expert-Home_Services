@@ -4,7 +4,7 @@ import { supabase } from './supabase-config.js';
   'use strict';
   const params = new URLSearchParams(window.location.search);
   const editorMode = params.get('bpeVisualEditor') === '1';
-  const allowedTags = new Set(['H1','H2','H3','H4','P','SPAN','A','LI','LABEL','STRONG','EM','SMALL','BUTTON','IMG']);
+  const allowedTags = new Set(['H1','H2','H3','H4','H5','H6','P','SPAN','A','LI','LABEL','STRONG','EM','SMALL','BUTTON','IMG','DIV','SECTION','ARTICLE','HEADER','FOOTER','NAV','MAIN']);
   const blocked = /price|amount|total|checkout|payment|booking|cart|phone|otp|password|customer|partner|account/i;
   let active = null;
   let published = [];
@@ -39,6 +39,7 @@ import { supabase } from './supabase-config.js';
       const el = document.querySelector(edit.selector);
       if (!el) return;
       if (edit.property === 'image' && el.tagName === 'IMG') el.src = edit.value;
+      else if (edit.property === 'background') el.style.background = edit.value;
       else if (edit.property === 'text' && el.tagName !== 'IMG') el.textContent = edit.value;
     } catch (_) {}
   }
@@ -53,8 +54,10 @@ import { supabase } from './supabase-config.js';
     active = el;
     el.style.outline = '3px solid #d2a84f';
     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    const property = el.tagName === 'IMG' ? 'image' : 'text';
-    const value = property === 'image' ? el.currentSrc || el.src : el.textContent.trim();
+    const isContainer = ['DIV','SECTION','ARTICLE','HEADER','FOOTER','NAV','MAIN'].includes(el.tagName);
+    const property = el.tagName === 'IMG' ? 'image' : isContainer ? 'background' : 'text';
+    const computed = window.getComputedStyle(el);
+    const value = property === 'image' ? el.currentSrc || el.src : property === 'background' ? (computed.backgroundImage !== 'none' ? computed.backgroundImage : computed.backgroundColor) : el.textContent.trim();
     window.parent.postMessage({
       type: 'BPE_VISUAL_SELECTED',
       payload: { selector: selectorFor(el), property, value, label: el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0,2).join('.') : '') }
@@ -63,7 +66,7 @@ import { supabase } from './supabase-config.js';
   if (editorMode) {
     document.documentElement.classList.add('bpe-visual-editor-mode');
     document.addEventListener('click', function (event) {
-      const el = event.target.closest ? event.target.closest('h1,h2,h3,h4,p,span,a,li,label,strong,em,small,button,img') : event.target;
+      const el = event.target.closest ? event.target.closest('h1,h2,h3,h4,h5,h6,p,span,a,li,label,strong,em,small,button,img,div,section,article,header,footer,nav,main') : event.target;
       if (!eligible(el)) return;
       event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation();
       markSelected(el);
