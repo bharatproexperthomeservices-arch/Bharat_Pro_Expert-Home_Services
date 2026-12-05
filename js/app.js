@@ -3,6 +3,7 @@
  * All dynamic strings pass through esc() before hitting innerHTML. */
 import {
   loginWithGoogle,
+  checkGoogleRedirectResult,
   sendPhoneOtp,
   verifyPhoneOtp,
   supabaseLogout,
@@ -1586,7 +1587,6 @@ import {
   }
 
   // Process Google redirect result if returning from redirect sign-in
-  if (typeof checkGoogleRedirectResult === 'function') {
   checkGoogleRedirectResult().then(function (res) {
     if (res.success && res.user) {
       console.log("Auth Step 1 complete: Google redirect auth processed successfully", res.user.uid);
@@ -1610,7 +1610,6 @@ import {
   }).catch(function (e) {
     console.error("Auth Step 1 error checking redirect result:", e);
   });
-  }
 
   // Real-time CMS sync
   if (typeof subscribeCMS === 'function') {

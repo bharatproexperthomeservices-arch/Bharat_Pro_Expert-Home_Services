@@ -14,13 +14,47 @@ export const supabase = isSupabaseConfigured
 
 const setupError = 'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the hosting environment, then rebuild/redeploy.';
 
+export async function checkGoogleRedirectResult() {
+  if (!supabase) return { success: false, noResult: true, error: setupError };
+  try {
+    // Supabase's browser client completes the PKCE callback during initialization.
+    // Read the restored session explicitly so the customer SPA can hydrate its own
+    // login state after Google sends the browser back to the website.
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    const user = data?.session?.user;
+    if (!user) return { success: false, noResult: true };
+
+    return {
+      success: true,
+      user: {
+        uid: user.id,
+        name: user.user_metadata?.full_name || user.user_metadata?.name || 'Bharat Pro Customer',
+        email: user.email || '',
+        phone: user.phone ? user.phone.replace(/^\+91/, '') : '',
+        avatar: user.user_metadata?.avatar_url || '👤',
+        loginType: user.app_metadata?.provider || 'phone'
+      }
+    };
+  } catch (error) {
+    console.error('Supabase Auth session restore error:', error);
+    return { success: false, noResult: false, error: error.message || 'Unable to restore login session' };
+  }
+}
+
 export async function loginWithGoogle() {
   if (!supabase) return { success: false, error: setupError };
   try {
-    // Always return customer OAuth to the customer website, never to the admin app.
-    // Preserve the customer SPA hash route so checkout can resume after Google sign-in.
-    const customerHash = window.location.hash.startsWith('#/') ? window.location.hash : '';
-    const customerRedirect = `https://www.bharatproexpert.com/${customerHash}`;
+    // Customer OAuth is strictly same-origin and is never allowed to target the admin host.
+    // The customer app may run on either canonical customer hostname only.
+    const customerHosts = new Set(['www.bharatproexpert.com', 'bharatproexpert.com']);
+    const currentUrl = new URL(window.location.href);
+    if (!customerHosts.has(currentUrl.hostname.toLowerCase())) {
+      throw new Error('Customer sign-in is only available on the Bharat Pro Expert customer website.');
+    }
+    // Preserve the current customer SPA hash route so checkout resumes after Google sign-in.
+    const customerHash = currentUrl.hash.startsWith('#/') ? currentUrl.hash : '';
+    const customerRedirect = `${currentUrl.origin}/${customerHash}`;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: customerRedirect }
