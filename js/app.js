@@ -1269,6 +1269,15 @@ import {
       toast('Connecting Google Sign-In...');
 
       loginWithGoogle().then(function (res) {
+        // Keep the button locked while the browser is leaving for Google.
+        // Re-enabling it here allows a second OAuth request to overwrite the
+        // first PKCE state and can produce "OAuth state not found or expired".
+        if (res.success && res.redirecting) {
+          console.log("Auth Step 1: Redirecting browser for Google auth...");
+          toast('Redirecting to Google Sign-In...');
+          return;
+        }
+
         isGoogleLoginInProgress = false;
         if (res.success && res.user) {
           console.log("Auth Step 1 complete: Google Sign-In success", res.user.uid);
@@ -1280,9 +1289,6 @@ import {
           toast(t('googleSuccess'));
           if (parseRoute().name === 'checkout') refresh();
           else location.hash = '#/account';
-        } else if (res.success && res.redirecting) {
-          console.log("Auth Step 1: Redirecting browser for Google auth...");
-          toast('Redirecting to Google Sign-In...');
         } else {
           console.error("Auth Step 1 error: Google login failed with error:", res.error);
           drafts.loginError = res.error || 'Google Sign-In failed.';

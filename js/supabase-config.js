@@ -1,4 +1,4 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.48.1/+esm';
+import { createClient } from '@supabase/supabase-js';
 
 // Set real Vite public project values before deploying. Never put the service-role
 // key in browser code. Missing placeholders must not silently masquerade as live.
