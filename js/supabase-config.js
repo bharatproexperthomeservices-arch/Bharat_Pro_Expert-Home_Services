@@ -17,9 +17,13 @@ const setupError = 'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_S
 export async function loginWithGoogle() {
   if (!supabase) return { success: false, error: setupError };
   try {
+    // Always return customer OAuth to the customer website, never to the admin app.
+    // Preserve the customer SPA hash route so checkout can resume after Google sign-in.
+    const customerHash = window.location.hash.startsWith('#/') ? window.location.hash : '';
+    const customerRedirect = `https://www.bharatproexpert.com/${customerHash}`;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin }
+      options: { redirectTo: customerRedirect }
     });
     if (error) throw error;
     return { success: true, redirecting: true };
