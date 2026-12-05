@@ -45,10 +45,16 @@ export async function checkGoogleRedirectResult() {
 export async function loginWithGoogle() {
   if (!supabase) return { success: false, error: setupError };
   try {
-    // Always return customer OAuth to the customer website, never to the admin app.
-    // Preserve the customer SPA hash route so checkout can resume after Google sign-in.
-    const customerHash = window.location.hash.startsWith('#/') ? window.location.hash : '';
-    const customerRedirect = `https://www.bharatproexpert.com/${customerHash}`;
+    // Customer OAuth is strictly same-origin and is never allowed to target the admin host.
+    // The customer app may run on either canonical customer hostname only.
+    const customerHosts = new Set(['www.bharatproexpert.com', 'bharatproexpert.com']);
+    const currentUrl = new URL(window.location.href);
+    if (!customerHosts.has(currentUrl.hostname.toLowerCase())) {
+      throw new Error('Customer sign-in is only available on the Bharat Pro Expert customer website.');
+    }
+    // Preserve the current customer SPA hash route so checkout resumes after Google sign-in.
+    const customerHash = currentUrl.hash.startsWith('#/') ? currentUrl.hash : '';
+    const customerRedirect = `${currentUrl.origin}/${customerHash}`;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: customerRedirect }
