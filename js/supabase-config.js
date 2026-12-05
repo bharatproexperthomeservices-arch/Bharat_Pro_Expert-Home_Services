@@ -31,7 +31,7 @@ export async function checkGoogleRedirectResult() {
         uid: user.id,
         name: user.user_metadata?.full_name || user.user_metadata?.name || 'Bharat Pro Customer',
         email: user.email || '',
-        phone: user.phone ? user.phone.replace(/^\\+91/, '') : '',
+        phone: user.phone ? user.phone.replace(/^\+91/, '') : '',
         avatar: user.user_metadata?.avatar_url || '👤',
         loginType: user.app_metadata?.provider || 'phone'
       }
