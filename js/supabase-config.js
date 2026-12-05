@@ -14,6 +14,34 @@ export const supabase = isSupabaseConfigured
 
 const setupError = 'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the hosting environment, then rebuild/redeploy.';
 
+export async function checkGoogleRedirectResult() {
+  if (!supabase) return { success: false, noResult: true, error: setupError };
+  try {
+    // Supabase's browser client completes the PKCE callback during initialization.
+    // Read the restored session explicitly so the customer SPA can hydrate its own
+    // login state after Google sends the browser back to the website.
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    const user = data?.session?.user;
+    if (!user) return { success: false, noResult: true };
+
+    return {
+      success: true,
+      user: {
+        uid: user.id,
+        name: user.user_metadata?.full_name || user.user_metadata?.name || 'Bharat Pro Customer',
+        email: user.email || '',
+        phone: user.phone ? user.phone.replace(/^\\+91/, '') : '',
+        avatar: user.user_metadata?.avatar_url || '👤',
+        loginType: user.app_metadata?.provider || 'phone'
+      }
+    };
+  } catch (error) {
+    console.error('Supabase Auth session restore error:', error);
+    return { success: false, noResult: false, error: error.message || 'Unable to restore login session' };
+  }
+}
+
 export async function loginWithGoogle() {
   if (!supabase) return { success: false, error: setupError };
   try {
