@@ -4,6 +4,17 @@
   "outputDirectory": "dist",
   "installCommand": "npm install",
   "rewrites": [
-    { "source": "/((?!api/.*|admin/.*|content/.*).*)", "destination": "/index.html" }
+    {
+      "source": "/privacy-policy",
+      "destination": "/privacy-policy.html"
+    },
+    {
+      "source": "/terms-and-conditions",
+      "destination": "/terms-and-conditions.html"
+    },
+    {
+      "source": "/((?!api/.*|admin/.*|content/.*).*)",
+      "destination": "/index.html"
+    }
   ]
 }
