@@ -460,8 +460,8 @@ import {
           '<ul class="footer-links">' +
             '<li><a href="#">About us</a></li>' +
             '<li><a href="#">Investor Relations</a></li>' +
-            '<li><a href="#">Terms &amp; conditions</a></li>' +
-            '<li><a href="#">Privacy policy</a></li>' +
+            '<li><a href="/terms-and-conditions">Terms &amp; conditions</a></li>' +
+            '<li><a href="/privacy-policy">Privacy policy</a></li>' +
             '<li><a href="#">Anti-discrimination policy</a></li>' +
             '<li><a href="#">Careers</a></li>' +
           '</ul>' +
