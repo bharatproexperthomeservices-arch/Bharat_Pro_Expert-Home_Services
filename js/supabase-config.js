@@ -52,9 +52,11 @@ export async function loginWithGoogle() {
     if (!customerHosts.has(currentUrl.hostname.toLowerCase())) {
       throw new Error('Customer sign-in is only available on the Bharat Pro Expert customer website.');
     }
-    // Preserve the current customer SPA hash route so checkout resumes after Google sign-in.
-    const customerHash = currentUrl.hash.startsWith('#/') ? currentUrl.hash : '';
-    const customerRedirect = `${currentUrl.origin}/${customerHash}`;
+    // OAuth providers must return to a clean URL (without the SPA hash route).
+    // A fragment such as #/login can swallow the ?code= query parameter that
+    // Supabase PKCE needs to exchange for a session on the customer website.
+    // checkGoogleRedirectResult() routes authenticated customers to /#/account.
+    const customerRedirect = `${currentUrl.origin}/`;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: customerRedirect }
