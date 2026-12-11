@@ -23,7 +23,24 @@ async function bootstrap() {
   // These modules are optional enhancements. A failure in either must not
   // prevent the core customer booking SPA from booting.
   try {
-    await import('./data.js');
+  
+  // Load operational overrides before data.js so the first render uses live values.
+  try {
+    const [overrideResponse, manifestResponse] = await Promise.all([
+      fetch('/assets/catalogue-overrides.json?ts=' + Date.now(), { cache: 'no-store' }),
+      fetch('/assets/services/manifest.json?ts=' + Date.now(), { cache: 'no-store' })
+    ]);
+    const [overrides, manifest] = await Promise.all([
+      overrideResponse.ok ? overrideResponse.json() : null,
+      manifestResponse.ok ? manifestResponse.json() : null
+    ]);
+    window.BPE_LIVE = { overrides, manifest };
+  } catch (error) {
+    window.BPE_LIVE = { overrides: null, manifest: null };
+    console.warn('Live catalogue data unavailable; using built-in catalogue.', error);
+  }
+
+  await import('./data.js');
   } catch (error) {
     console.error('Customer data module failed to load:', error);
     const root = document.getElementById('app');
