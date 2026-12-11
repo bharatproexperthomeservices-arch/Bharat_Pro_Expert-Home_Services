@@ -17,5 +17,8 @@ if (isVercelPreview) {
   run(['tinacms', 'build']);
 }
 
-run(['node', 'scripts/generate-catalogue.js']);
+const catalogueResult = spawnSync(process.execPath, ['scripts/generate-catalogue.js'], { stdio: 'inherit', env: process.env });
+if (catalogueResult.error) throw catalogueResult.error;
+if (catalogueResult.status !== 0) process.exit(catalogueResult.status ?? 1);
+
 run(['vite', 'build']);
