@@ -511,5 +511,41 @@
   if (Array.isArray(editorial.trust) && editorial.trust.length) D.trust = editorial.trust;
   if (Array.isArray(editorial.faqs) && editorial.faqs.length) D.faqs = editorial.faqs;
 
+
+  // Apply owner-published operational catalogue edits before the SPA renders.
+  try {
+    var live = window.BPE_LIVE || {};
+    var overrides = live.overrides || {};
+    (D.services || []).forEach(function (service) {
+      var patch = overrides.services && overrides.services[service.id];
+      if (patch) Object.keys(patch).forEach(function (key) { service[key] = patch[key]; });
+    });
+    (D.categories || []).forEach(function (category) {
+      var patch = overrides.categories && overrides.categories[category.id];
+      if (patch) Object.keys(patch).forEach(function (key) { category[key] = patch[key]; });
+    });
+    var manifest = live.manifest || {};
+    (D.services || []).forEach(function (service) {
+      var file = manifest.services && manifest.services[service.id];
+      if (file && !service.image) service.image = '/assets/services/' + file;
+    });
+    (D.categories || []).forEach(function (category) {
+      var file = manifest.categories && manifest.categories[category.id];
+      if (file && !category.image) category.image = '/assets/services/' + file;
+    });
+    (D.heroSlides || []).forEach(function (slide) {
+      (manifest.hero || []).some(function (entry) {
+        if ((entry.id && entry.id === slide.id) || (entry.cat && entry.cat === slide.cat)) {
+          if (entry.file && !slide.image) slide.image = '/assets/services/' + entry.file;
+          return true;
+        }
+        return false;
+      });
+    });
+    D.services = (D.services || []).filter(function (service) { return service.active !== false; });
+  } catch (liveError) {
+    console.warn('Live catalogue overrides could not be applied; using base catalogue.', liveError);
+  }
+
   window.BPE_DATA = D;
 }());
