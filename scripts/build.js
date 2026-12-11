@@ -17,4 +17,5 @@ if (isVercelPreview) {
   run(['tinacms', 'build']);
 }
 
+run(['node', 'scripts/generate-catalogue.js']);
 run(['vite', 'build']);
