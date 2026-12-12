@@ -1,4 +1,4 @@
-import locationRouter from '../../location-router.js';
+import locationRouter from '../location-router.js';
 
 /**
  * Expose the shared location router as a Vercel Node serverless function.
