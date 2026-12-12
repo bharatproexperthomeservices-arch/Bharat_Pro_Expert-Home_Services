@@ -1591,3 +1591,13 @@ body {
   .grid { gap:8px; }
   .card__name { font-size:12px; }
 }
+
+.category-fallback {
+  width:100%;
+  height:100%;
+  display:grid;
+  place-items:center;
+  font-size:clamp(32px,10vw,52px);
+  line-height:1;
+}
+.catrow__icon .category-fallback { font-size:28px; }
