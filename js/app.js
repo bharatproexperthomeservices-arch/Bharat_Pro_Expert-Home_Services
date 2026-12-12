@@ -265,7 +265,7 @@ import {
   }
   function card(s) {
     var c = cat(s.cat);
-    var imgSrc = s.photo || s.imageUrl || s.image;
+    var imgSrc = s.photo || s.imageUrl || s.image || c.photo;
     var mediaHtml = imgSrc ? '<img src="' + esc(imgSrc) + '" alt="' + esc(nm(s)) + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">'
                            : '<span aria-hidden="true" style="font-size:44px">' + esc(s.emoji || c.emoji || '✨') + '</span>';
     return '<article class="card" data-go="#/s/' + esc(s.id) + '" tabindex="0" role="link" aria-label="' + esc(nm(s)) + '">' +
@@ -412,7 +412,7 @@ import {
 
     h += '<nav class="catrow" aria-label="Categories">' + (D.categories || []).map(function (c) {
       var imgSrc = c.photo || c.imageUrl || c.image;
-      var iconHtml = imgSrc ? '<img src="' + esc(imgSrc) + '" alt="' + esc(nm(c)) + '" style="width:28px;height:28px;object-fit:contain">'
+      var iconHtml = imgSrc ? '<img src="' + esc(imgSrc) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">'
                             : esc(c.emoji || '✨');
       return '<a class="catrow__item" href="#/c/' + esc(c.id) + '"><span class="catrow__icon" style="' + gradient(c) + '" aria-hidden="true">' + iconHtml + '</span><span class="catrow__label">' + esc(nm(c)) + '</span></a>';
     }).join('') + '</nav>';
