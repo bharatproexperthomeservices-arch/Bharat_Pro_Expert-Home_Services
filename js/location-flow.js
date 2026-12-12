@@ -397,37 +397,39 @@ function showErrorState(title, description) {
  * Acquire GPS coordinates with browser geolocation API
  */
 function captureCoordinates() {
-  return new Promise((resolve) => {
+  const requestPosition = (options) => new Promise((resolve) => {
     if (!navigator.geolocation) {
-      return resolve({ success: false, reason: 'not_supported' });
+      resolve({ success: false, reason: 'not_supported' });
+      return;
     }
-
-    const options = {
-      enableHighAccuracy: true,
-      timeout: 10000,
-      maximumAge: 0
-    };
-
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        resolve({
-          success: true,
-          coords: {
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy
-          }
-        });
-      },
-      (err) => {
-        resolve({
-          success: false,
-          code: err.code,
-          message: err.message
-        });
-      },
+      (pos) => resolve({
+        success: true,
+        coords: {
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy: pos.coords.accuracy
+        }
+      }),
+      (err) => resolve({ success: false, code: err.code, message: err.message }),
       options
     );
+  });
+
+  // Try precise GPS first, then use a recent network-assisted fix if the
+  // device cannot obtain a high-accuracy position. Permission denial is
+  // respected and is never bypassed.
+  return requestPosition({
+    enableHighAccuracy: true,
+    timeout: 15000,
+    maximumAge: 0
+  }).then((result) => {
+    if (result.success || result.code === 1 || result.reason === 'not_supported') return result;
+    return requestPosition({
+      enableHighAccuracy: false,
+      timeout: 10000,
+      maximumAge: 60000
+    }).then((fallback) => fallback.success ? fallback : result);
   });
 }
 
@@ -551,11 +553,49 @@ function closeAddressModal() {
  * Handle Places Autocomplete Search
  */
 let autocompleteTimeout = null;
+function renderPlaceSuggestions(items, dropdown) {
+  if (!items.length) {
+    dropdown.style.display = 'none';
+    return;
+  }
+  dropdown.innerHTML = items.map((item) => {
+    const placeId = item.placeId || ('osm:' + item.lat + ',' + item.lon);
+    const main = item.main || item.name || item.display_name || 'Selected location';
+    const secondary = item.secondary || item.display_name || '';
+    return `
+      <div class="autocomplete-item" data-place-id="${sanitizeText(placeId)}" style="padding:10px 14px; border-bottom:1px solid #FAF8F5; cursor:pointer;">
+        <strong style="font-size:13px; color:var(--navy); display:block;">${sanitizeText(main)}</strong>
+        <span style="font-size:12px; color:var(--grey-text);">${sanitizeText(secondary)}</span>
+      </div>
+    `;
+  }).join('');
+  dropdown.style.display = 'block';
+  dropdown.querySelectorAll('.autocomplete-item').forEach((item) => {
+    item.addEventListener('click', async () => {
+      const placeId = item.getAttribute('data-place-id');
+      dropdown.style.display = 'none';
+      await selectPlaceDetails(placeId);
+    });
+  });
+}
+
+async function searchOpenStreetMapPlaces(query) {
+  const url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=in&limit=5&q=' + encodeURIComponent(query);
+  const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  if (!response.ok) throw new Error('Location search HTTP ' + response.status);
+  const results = await response.json();
+  return (Array.isArray(results) ? results : []).map((place) => ({
+    lat: place.lat,
+    lon: place.lon,
+    name: place.name || place.display_name,
+    display_name: place.display_name
+  }));
+}
+
 function handlePlacesAutocompleteSearch(query) {
   clearTimeout(autocompleteTimeout);
   const dropdown = document.getElementById('ob-autocomplete-results');
   if (!dropdown) return;
-
   if (!query || query.trim().length < 3) {
     dropdown.style.display = 'none';
     return;
@@ -565,44 +605,33 @@ function handlePlacesAutocompleteSearch(query) {
     if (!autocompleteSessionToken) {
       autocompleteSessionToken = 'session_' + Math.random().toString(36).substring(2, 11);
     }
-
     try {
       const res = await fetch('/api/places/autocomplete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          input: query.trim(),
-          sessionToken: autocompleteSessionToken
-        })
+        body: JSON.stringify({ input: query.trim(), sessionToken: autocompleteSessionToken })
       });
-
       const json = await res.json();
-      if (!json.ok || !json.predictions || json.predictions.length === 0) {
-        dropdown.style.display = 'none';
+      if (res.ok && json.ok && Array.isArray(json.predictions) && json.predictions.length) {
+        renderPlaceSuggestions(json.predictions.map((p) => ({
+          placeId: p.placeId,
+          main: p.structuredFormat?.mainText || p.description,
+          secondary: p.structuredFormat?.secondaryText || ''
+        })), dropdown);
         return;
       }
-
-      dropdown.innerHTML = json.predictions.map(p => `
-        <div class="autocomplete-item" data-place-id="${p.placeId}" style="padding:10px 14px; border-bottom:1px solid #FAF8F5; cursor:pointer;">
-          <strong style="font-size:13px; color:var(--navy); display:block;">${sanitizeText(p.structuredFormat.mainText)}</strong>
-          <span style="font-size:12px; color:var(--grey-text);">${sanitizeText(p.structuredFormat.secondaryText)}</span>
-        </div>
-      `).join('');
-
-      dropdown.style.display = 'block';
-
-      dropdown.querySelectorAll('.autocomplete-item').forEach(item => {
-        item.addEventListener('click', async () => {
-          const placeId = item.getAttribute('data-place-id');
-          dropdown.style.display = 'none';
-          await selectPlaceDetails(placeId);
-        });
-      });
     } catch (err) {
-      console.warn('Places autocomplete fetch error:', err);
+      console.warn('Google Places autocomplete unavailable; using OpenStreetMap search:', err);
+    }
+
+    try {
+      const results = await searchOpenStreetMapPlaces(query.trim());
+      renderPlaceSuggestions(results, dropdown);
+    } catch (fallbackError) {
+      console.warn('Location search fallback failed:', fallbackError);
       dropdown.style.display = 'none';
     }
-  }, 300);
+  }, 350);
 }
 
 /**
@@ -610,15 +639,29 @@ function handlePlacesAutocompleteSearch(query) {
  */
 async function selectPlaceDetails(placeId) {
   try {
+    if (typeof placeId === 'string' && placeId.startsWith('osm:')) {
+      const coordinates = placeId.slice(4).split(',');
+      const lat = Number(coordinates[0]);
+      const lng = Number(coordinates[1]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw new Error('Invalid selected map coordinates');
+      const place = await performReverseGeocode(lat, lng);
+      currentAddressState = {
+        ...currentAddressState,
+        ...place,
+        latitude: lat,
+        longitude: lng,
+        label: place.sector || place.locality || place.city || 'Selected location'
+      };
+      const gpsAreaInput = document.getElementById('ob-input-gps-area');
+      if (gpsAreaInput) gpsAreaInput.value = place.formattedAddress || '';
+      return;
+    }
+
     const res = await fetch('/api/places/details', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        placeId,
-        sessionToken: autocompleteSessionToken
-      })
+      body: JSON.stringify({ placeId, sessionToken: autocompleteSessionToken })
     });
-
     autocompleteSessionToken = null;
     const json = await res.json();
     if (json.ok && json.place) {
@@ -626,12 +669,13 @@ async function selectPlaceDetails(placeId) {
       currentAddressState.latitude = p.latitude;
       currentAddressState.longitude = p.longitude;
       currentAddressState.formattedAddress = p.formattedAddress;
-      currentAddressState.city = p.city || 'Gurugram';
+      currentAddressState.city = p.city || currentAddressState.city;
       currentAddressState.postalCode = p.postalCode || '';
       currentAddressState.label = p.sector || p.locality || 'Selected location';
-
       const gpsAreaInput = document.getElementById('ob-input-gps-area');
       if (gpsAreaInput) gpsAreaInput.value = p.formattedAddress;
+    } else {
+      throw new Error(json.error || 'Place details unavailable');
     }
   } catch (err) {
     console.error('Failed to get place details:', err);
