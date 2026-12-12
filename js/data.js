@@ -376,14 +376,14 @@
     cities: ['Gurgaon', 'Delhi', 'Noida', 'Patna', 'Jale (Darbhanga)', 'Darbhanga', 'Muzaffarpur', 'Gaya'],
 
     categories: [
-      { id: 'deep', name: 'Home Deep Cleaning', nameHi: 'होम डीप क्लीनिंग', emoji: '🏠', g1: '#34C759', g2: '#30B0C7', blurb: 'Full apartment, studio, single room and empty flat cleaning' },
-      { id: 'bath', name: 'Bathroom Cleaning', nameHi: 'बाथरूम सफाई', emoji: '🚿', g1: '#5AC8FA', g2: '#007AFF', blurb: 'Bathroom, toilet, tile, shower glass and fittings cleaning' },
-      { id: 'kitchen', name: 'Kitchen Cleaning', nameHi: 'किचन सफाई', emoji: '🍳', g1: '#FF9F0A', g2: '#FF6B35', blurb: 'Kitchen, chimney, cabinet, fridge and microwave cleaning' },
-      { id: 'sofa', name: 'Sofa & Carpet', nameHi: 'सोफा और कारपेट', emoji: '🛋️', g1: '#BF5AF2', g2: '#5E5CE6', blurb: 'Sofa, carpet, mattress and curtain cleaning' },
-      { id: 'appl', name: 'Appliance Cleaning', nameHi: 'अप्लायंस सफाई', emoji: '❄️', g1: '#64D2FF', g2: '#0A84FF', blurb: 'AC, washing machine, geyser, dispenser and cooler cleaning' },
-      { id: 'floor', name: 'Floor & Window', nameHi: 'फर्श और खिड़की', emoji: '✨', g1: '#FFD60A', g2: '#FF9500', blurb: 'Floor scrubbing, window, balcony and sliding door cleaning' },
-      { id: 'dust', name: 'Fans & Wardrobes', nameHi: 'पंखे और अलमारी', emoji: '🌀', g1: '#30D158', g2: '#00C7BE', blurb: 'Ceiling fan, wardrobe, light, cobweb and door cleaning' },
-      { id: 'special', name: 'Move-in & Special', nameHi: 'मूव-इन और स्पेशल', emoji: '🎆', g1: '#FF6482', g2: '#FF453A', blurb: 'Move-in, renovation, festival, party and monthly plans' }
+      { id: 'deep', name: 'Home Deep Cleaning', nameHi: 'होम डीप क्लीनिंग', emoji: '🏠', g1: '#34C759', g2: '#30B0C7', blurb: 'Full apartment, studio, single room and empty flat cleaning', photo: '/images/categories/deep-thumb.webp' },
+      { id: 'bath', name: 'Bathroom Cleaning', nameHi: 'बाथरूम सफाई', emoji: '🚿', g1: '#5AC8FA', g2: '#007AFF', blurb: 'Bathroom, toilet, tile, shower glass and fittings cleaning', photo: '/images/categories/bath-thumb.webp' },
+      { id: 'kitchen', name: 'Kitchen Cleaning', nameHi: 'किचन सफाई', emoji: '🍳', g1: '#FF9F0A', g2: '#FF6B35', blurb: 'Kitchen, chimney, cabinet, fridge and microwave cleaning', photo: '/images/categories/kitchen-thumb.webp' },
+      { id: 'sofa', name: 'Sofa & Carpet', nameHi: 'सोफा और कारपेट', emoji: '🛋️', g1: '#BF5AF2', g2: '#5E5CE6', blurb: 'Sofa, carpet, mattress and curtain cleaning', photo: '/images/categories/sofa-thumb.webp' },
+      { id: 'appl', name: 'Appliance Cleaning', nameHi: 'अप्लायंस सफाई', emoji: '❄️', g1: '#64D2FF', g2: '#0A84FF', blurb: 'AC, washing machine, geyser, dispenser and cooler cleaning', photo: '/images/categories/appl-thumb.webp' },
+      { id: 'floor', name: 'Floor & Window', nameHi: 'फर्श और खिड़की', emoji: '✨', g1: '#FFD60A', g2: '#FF9500', blurb: 'Floor scrubbing, window, balcony and sliding door cleaning', photo: '/images/categories/floor-thumb.webp' },
+      { id: 'dust', name: 'Fans & Wardrobes', nameHi: 'पंखे और अलमारी', emoji: '🌀', g1: '#30D158', g2: '#00C7BE', blurb: 'Ceiling fan, wardrobe, light, cobweb and door cleaning', photo: '/images/categories/dust-thumb.webp' },
+      { id: 'special', name: 'Move-in & Special', nameHi: 'मूव-इन और स्पेशल', emoji: '🎆', g1: '#FF6482', g2: '#FF453A', blurb: 'Move-in, renovation, festival, party and monthly plans', photo: '/images/categories/special-thumb.webp' }
     ],
 
     services: services,
